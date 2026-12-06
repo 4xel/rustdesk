@@ -197,21 +197,28 @@ class RustDeskMultiWindowManager {
         return call(type, methodName, msg);
       }
     } else {
-      if (_inactiveWindows.isNotEmpty) {
-        for (final windowId in windows) {
-          if (_inactiveWindows.contains(windowId)) {
-            if (screenRect == null) {
-              await restoreWindowPosition(type,
-                  windowId: windowId, peerId: remoteId);
-            }
-            await DesktopMultiWindow.invokeMethod(windowId, methodName, msg);
-            if (methodName != kWindowEventNewRemoteDesktop) {
-              WindowController.fromWindowId(windowId).show();
-            }
-            registerActiveWindow(windowId);
-            return MultiWindowCallResult(windowId, null);
+      // Take the hidden window before any await, so sessions opened at the
+      // same time never reuse the same one.
+      final hiddenWindowId =
+          windows.where(_inactiveWindows.contains).firstOrNull;
+      if (hiddenWindowId != null) {
+        final windowId = hiddenWindowId;
+        _inactiveWindows.remove(windowId);
+        try {
+          if (screenRect == null) {
+            await restoreWindowPosition(type,
+                windowId: windowId, peerId: remoteId);
           }
+          await DesktopMultiWindow.invokeMethod(windowId, methodName, msg);
+        } catch (_) {
+          _inactiveWindows.add(windowId);
+          rethrow;
         }
+        if (methodName != kWindowEventNewRemoteDesktop) {
+          WindowController.fromWindowId(windowId).show();
+        }
+        registerActiveWindow(windowId);
+        return MultiWindowCallResult(windowId, null);
       }
       final windowId = await newSessionWindow(
           type, remoteId, msg, windows, screenRect != null);
