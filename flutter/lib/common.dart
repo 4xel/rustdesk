@@ -1972,8 +1972,9 @@ Future<Offset?> _adjustRestoreMainWindowOffset(
   double? left,
   double? top,
   double? width,
-  double? height,
-) async {
+  double? height, {
+  bool isSubWindow = false,
+}) async {
   if (left == null || top == null || width == null || height == null) {
     return null;
   }
@@ -1982,9 +1983,13 @@ Future<Offset?> _adjustRestoreMainWindowOffset(
     final screens = await window_size.getScreenList();
     if (screens.isNotEmpty) {
       final windowRect = Rect.fromLTWH(left, top, width, height);
+      // On macOS, window_size measures screens from the top of the highest
+      // screen, sub window frames from the top of the primary screen.
+      final dy = isMacOS && isSubWindow ? screens.first.frame.top : 0.0;
       bool isVisible = false;
       for (final screen in screens) {
-        final intersection = windowRect.intersect(screen.visibleFrame);
+        final intersection =
+            windowRect.intersect(screen.visibleFrame.translate(0, -dy));
         if (intersection.width >= 10.0 && intersection.height >= 10.0) {
           isVisible = true;
           break;
@@ -2098,6 +2103,7 @@ Future<bool> restoreWindowPosition(WindowType type,
     lpos.offsetHeight,
     size.width,
     size.height,
+    isSubWindow: type != WindowType.Main,
   );
   debugPrint(
       "restore lpos: ${size.width}/${size.height}, offset:${offsetLeftTop?.dx}/${offsetLeftTop?.dy}, isMaximized: ${lpos.isMaximized}, isFullscreen: ${lpos.isFullscreen}");
