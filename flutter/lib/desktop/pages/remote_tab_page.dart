@@ -520,6 +520,17 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
                 sessionId: sessionId) ==
             'Y',
       );
+    } else if (call.method == kWindowEventClosePeerSession) {
+      final id = call.arguments as String;
+      final tab = tabController.state.value.tabs
+          .where((e) => e.key == id)
+          .firstOrNull;
+      if (tab == null) return null;
+      final display = (tab.page as RemotePage).ffi.ffiModel.pi.currentDisplay;
+      await saveWindowPosition(WindowType.RemoteDesktop,
+          windowId: windowId(), flush: true);
+      tabController.closeBy(id);
+      return display;
     } else if (call.method == kWindowEventGetSessionIdList) {
       return tabController.state.value.tabs
           .map((e) => '${e.key},${(e.page as RemotePage).ffi.sessionId}')

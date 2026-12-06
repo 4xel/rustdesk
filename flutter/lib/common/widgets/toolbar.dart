@@ -1180,6 +1180,15 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
               sessionId: sessionId, value: value ? 'Y' : 'N');
         },
         child: Text(translate('Show displays as individual windows'))));
+    if (isDesktop && value) {
+      v.add(TToggleMenu(
+          value: mainGetLocalBoolOptionSync(kOptionAllowReopenDisplayWindows),
+          onChanged: (value) {
+            if (value == null) return;
+            mainSetLocalBoolOption(kOptionAllowReopenDisplayWindows, value);
+          },
+          child: Text(translate('Reopen display windows next time'))));
+    }
   }
 
   final isMultiScreens = !isWeb && (await getScreenRectList()).length > 1;

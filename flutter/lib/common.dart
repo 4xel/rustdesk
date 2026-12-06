@@ -731,6 +731,31 @@ closeConnection({String? id}) {
   }
 }
 
+/// Closes the session [peerId] in its other display windows and remembers
+/// which displays were open, so the next connection can reopen them.
+Future<void> closeAllDisplayWindows(String peerId, int currentDisplay) async {
+  final displays = <int>{if (currentDisplay >= 0) currentDisplay};
+  if (kWindowId != null) {
+    // Closing the last tab of a window does not save its frame.
+    await saveWindowPosition(WindowType.RemoteDesktop,
+        windowId: kWindowId, flush: true);
+  }
+  for (final windowId in await rustDeskWinManager.getAllSubWindowIds()) {
+    if (windowId == kWindowId) continue;
+    try {
+      final display = await DesktopMultiWindow.invokeMethod(
+          windowId, kWindowEventClosePeerSession, peerId);
+      if (display is int && display >= 0) displays.add(display);
+    } catch (e) {
+      debugPrint('Failed to close $peerId in window $windowId: $e');
+    }
+  }
+  bind.mainSetPeerFlutterOptionSync(
+      id: peerId,
+      k: sessionOpenDisplaysKey(windowFramePrefix, WindowType.RemoteDesktop.name),
+      v: displays.join(','));
+}
+
 Future<void> windowOnTop(int? id) async {
   if (!isDesktop) {
     return;

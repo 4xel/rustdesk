@@ -19,3 +19,25 @@ int? sessionWindowFrameDisplay({
   if (!individualWindows || useAllMyDisplays) return null;
   return openedForDisplay;
 }
+
+/// The peer option key of the display windows that were open when the session
+/// was last closed from its toolbar.
+String sessionOpenDisplaysKey(String prefix, String windowTypeName) =>
+    '$prefix${windowTypeName}_displays';
+
+List<int> parseSessionDisplays(String value) =>
+    value.split(',').map(int.tryParse).whereType<int>().toList();
+
+/// The displays to open in their own windows when a connection starts: the
+/// [openDisplays] the peer still has, except [currentDisplay], which the
+/// first window already shows.
+List<int> sessionDisplaysToReopen({
+  required List<int> openDisplays,
+  required int currentDisplay,
+  required int displayCount,
+}) =>
+    openDisplays
+        .where((d) => d >= 0 && d < displayCount && d != currentDisplay)
+        .toSet()
+        .toList()
+      ..sort();

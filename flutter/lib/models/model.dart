@@ -28,6 +28,7 @@ import 'package:flutter_hbb/models/desktop_render_texture.dart';
 import 'package:flutter_hbb/models/terminal_model.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
+import 'package:flutter_hbb/utils/session_window_frame.dart';
 import 'package:flutter_hbb/utils/http_service.dart' as http;
 import 'package:tuple/tuple.dart';
 import 'package:image/image.dart' as img2;
@@ -109,6 +110,8 @@ class FfiModel with ChangeNotifier {
   PeerInfo _pi = PeerInfo();
   int? lastUserDisplay;
   int? pendingMonitorRestore;
+  // Set in the first window of a new connection only.
+  bool reopenDisplayWindowsOnConnect = false;
   Timer? _pendingRestoreTimer;
   Rect? _rect;
 
@@ -1501,6 +1504,31 @@ class FfiModel with ChangeNotifier {
 
     if (!isCache) {
       tryUseAllMyDisplaysForTheRemoteSession(peerId);
+      tryReopenDisplayWindows(peerId);
+    }
+  }
+
+  void tryReopenDisplayWindows(String peerId) {
+    if (!reopenDisplayWindowsOnConnect) return;
+    reopenDisplayWindowsOnConnect = false;
+    if (!mainGetLocalBoolOptionSync(kOptionAllowReopenDisplayWindows) ||
+        !_pi.isSupportMultiDisplay ||
+        bind.sessionGetDisplaysAsIndividualWindows(sessionId: sessionId) !=
+            'Y' ||
+        bind.sessionGetUseAllMyDisplaysForTheRemoteSession(
+                sessionId: sessionId) ==
+            'Y') {
+      return;
+    }
+    final openDisplays = parseSessionDisplays(bind.mainGetPeerFlutterOptionSync(
+        id: peerId,
+        k: sessionOpenDisplaysKey(
+            windowFramePrefix, WindowType.RemoteDesktop.name)));
+    for (final display in sessionDisplaysToReopen(
+        openDisplays: openDisplays,
+        currentDisplay: _pi.currentDisplay,
+        displayCount: _pi.displays.length)) {
+      openMonitorInNewTabOrWindow(display, peerId, _pi);
     }
   }
 
@@ -4163,6 +4191,8 @@ class FFI {
     }
 
     final isNewPeer = tabWindowId == null;
+    ffiModel.reopenDisplayWindowsOnConnect =
+        isNewPeer && isDesktop && connType == ConnType.defaultConn;
     // If tabWindowId != null, this session is a "tab -> window" one.
     // Else this session is a new one.
     if (isNewPeer) {

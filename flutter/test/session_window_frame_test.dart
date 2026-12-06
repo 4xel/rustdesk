@@ -44,4 +44,38 @@ void main() {
       expect(display(useAllMyDisplays: true), isNull);
     });
   });
+
+  group('parseSessionDisplays', () {
+    test('reads a comma-separated list', () {
+      expect(parseSessionDisplays('2,0,3'), [2, 0, 3]);
+    });
+
+    test('ignores empty and invalid values', () {
+      expect(parseSessionDisplays(''), isEmpty);
+      expect(parseSessionDisplays('1,x,'), [1]);
+    });
+  });
+
+  group('sessionDisplaysToReopen', () {
+    test('skips the display the first window already shows', () {
+      expect(
+          sessionDisplaysToReopen(
+              openDisplays: [3, 0, 1, 2], currentDisplay: 3, displayCount: 4),
+          [0, 1, 2]);
+    });
+
+    test('skips displays the peer no longer has', () {
+      expect(
+          sessionDisplaysToReopen(
+              openDisplays: [0, 1, 5], currentDisplay: 0, displayCount: 2),
+          [1]);
+    });
+
+    test('opens nothing when nothing was open', () {
+      expect(
+          sessionDisplaysToReopen(
+              openDisplays: [], currentDisplay: 0, displayCount: 4),
+          isEmpty);
+    });
+  });
 }

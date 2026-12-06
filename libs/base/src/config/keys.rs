@@ -70,6 +70,7 @@ pub const OPTION_VIDEO_SAVE_DIRECTORY: &str = "video-save-directory";
 pub const OPTION_ENABLE_ABR: &str = "enable-abr";
 pub const OPTION_ALLOW_REMOVE_WALLPAPER: &str = "allow-remove-wallpaper";
 pub const OPTION_ALLOW_ALWAYS_SOFTWARE_RENDER: &str = "allow-always-software-render";
+pub const OPTION_ALLOW_REOPEN_DISPLAY_WINDOWS: &str = "allow-reopen-display-windows";
 pub const OPTION_ENABLE_HWCODEC: &str = "enable-hwcodec";
 pub const OPTION_APPROVE_MODE: &str = "approve-mode";
 pub const OPTION_VERIFICATION_METHOD: &str = "verification-method";
@@ -242,6 +243,7 @@ pub const KEYS_LOCAL_SETTINGS: &[&str] = &[
     OPTION_LANGUAGE,
     OPTION_ENABLE_CONFIRM_CLOSING_TABS,
     OPTION_ENABLE_OPEN_NEW_CONNECTIONS_IN_TABS,
+    OPTION_ALLOW_REOPEN_DISPLAY_WINDOWS,
     OPTION_TEXTURE_RENDER,
     OPTION_ALLOW_D3D_RENDER,
     OPTION_SYNC_AB_WITH_RECENT_SESSIONS,
