@@ -1,0 +1,17 @@
+name: Test builds (fork only)
+
+# Builds unsigned test binaries of this branch for hands-on testing. Not part of the PR.
+on:
+  push:
+    branches:
+      - test/display-in-window-title-builds
+
+jobs:
+  run-test-build:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/flutter-build.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: "test-display-title"
