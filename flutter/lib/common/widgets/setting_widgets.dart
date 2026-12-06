@@ -243,6 +243,8 @@ List<(String, String)> otherDefaultSettings() {
         'Use all my displays for the remote session',
         kKeyUseAllMyDisplaysForTheRemoteSession
       ),
+    if (isDesktop)
+      ('Show display number in window title', kKeyShowDisplayInWindowTitle),
     ('Keep terminal sessions on disconnect', kOptionTerminalPersistent),
     (
       'Allow terminal apps to copy to clipboard',

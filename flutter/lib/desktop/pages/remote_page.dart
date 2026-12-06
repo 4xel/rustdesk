@@ -109,6 +109,8 @@ class _RemotePageState extends State<RemotePage>
   final _macOSFullScreenFocusRecovery = MacOSFullScreenFocusRecovery();
   bool _macOSExplicitFocusRequestPending = false;
   StreamSubscription<DesktopTabState>? _tabStateSubscription;
+  // Keep the window title in step with the display this session shows.
+  final List<Worker> _windowTitleWorkers = [];
   final _cursorOverImage = false.obs;
   late RxBool _showRemoteCursor;
   late RxBool _zoomCursor;
@@ -238,6 +240,10 @@ class _RemotePageState extends State<RemotePage>
     if (_ffi.ffiModel.pi.isSet.value) {
       unawaited(_normalizeWaylandKeyboardModeIfNeeded());
     }
+    _windowTitleWorkers.addAll([
+      ever(_ffi.ffiModel.pi.isSet, (_) => _updateWindowTitle()),
+      ever(CurrentDisplayState.find(widget.id), (_) => _updateWindowTitle()),
+    ]);
   }
 
   Future<void> _normalizeWaylandKeyboardModeIfNeeded() async {
@@ -650,6 +656,16 @@ class _RemotePageState extends State<RemotePage>
     }
   }
 
+  void _updateWindowTitle() {
+    final tabs = widget.tabController?.state.value;
+    if (tabs == null ||
+        tabs.tabs.isEmpty ||
+        tabs.selectedTabInfo.key != widget.id) {
+      return;
+    }
+    updateRemoteWindowTitle(widget.id);
+  }
+
   @override
   Future<void> dispose() async {
     final closeSession = closeSessionOnDispose.remove(widget.id) ?? true;
@@ -673,6 +689,9 @@ class _RemotePageState extends State<RemotePage>
     _pointerLockCenterDebounceTimer?.cancel();
     _pointerLockCenterDebounceTimer = null;
     _waylandKeyboardModeWorker?.dispose();
+    for (final worker in _windowTitleWorkers) {
+      worker.dispose();
+    }
     // Clear callback reference to prevent memory leaks and stale references
     _ffi.inputModel.onRelativeMouseModeDisabled = null;
     // Relative mouse mode cleanup is centralized in FFI.close(closeSession: ...).

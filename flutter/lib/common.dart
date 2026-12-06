@@ -9,6 +9,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/common/shared_state.dart';
+import 'package:flutter_hbb/common/window_title.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -3079,8 +3081,36 @@ String getWindowName({WindowType? overrideType}) {
   return name;
 }
 
-String getWindowNameWithId(String id, {WindowType? overrideType}) {
-  return "${DesktopTab.tablabelGetter(id).value} - ${getWindowName(overrideType: overrideType)}";
+String getWindowNameWithId(String id,
+    {WindowType? overrideType, int? display}) {
+  return formatSessionWindowTitle(
+    label: DesktopTab.tablabelGetter(id).value,
+    windowName: getWindowName(overrideType: overrideType),
+    display: display,
+  );
+}
+
+/// The display to name in the window title of the remote session [id], or
+/// null when "Show display number in window title" is off or the peer has not
+/// reported which display the session shows yet.
+int? getWindowTitleDisplay(String id) {
+  if (!Get.isRegistered<FFI>(tag: id) ||
+      !Get.isRegistered<RxInt>(tag: CurrentDisplayState.tag(id))) {
+    return null;
+  }
+  return windowTitleDisplay(
+    enabled: bind.mainGetUserDefaultOption(key: kKeyShowDisplayInWindowTitle) ==
+        'Y',
+    peerInfoReceived: Get.find<FFI>(tag: id).ffiModel.pi.isSet.value,
+    currentDisplay: CurrentDisplayState.find(id).value,
+  );
+}
+
+/// Refreshes the title of this window for the remote session [id].
+void updateRemoteWindowTitle(String id) {
+  if (kWindowId == null) return;
+  WindowController.fromWindowId(kWindowId!).setTitle(
+      getWindowNameWithId(id, display: getWindowTitleDisplay(id)));
 }
 
 Future<void> updateSystemWindowTheme() async {
