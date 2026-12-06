@@ -141,6 +141,7 @@ class RustDeskMultiWindowManager {
       windowIDs,
       jsonEncode(params),
       screenRect: screenRect,
+      display: display,
     );
   }
 
@@ -187,6 +188,7 @@ class RustDeskMultiWindowManager {
     List<int> windows,
     String msg, {
     Rect? screenRect,
+    int? display,
   }) async {
     if (openInTabs) {
       if (windows.isEmpty) {
@@ -207,7 +209,7 @@ class RustDeskMultiWindowManager {
         try {
           if (screenRect == null) {
             await restoreWindowPosition(type,
-                windowId: windowId, peerId: remoteId);
+                windowId: windowId, peerId: remoteId, display: display);
           }
           await DesktopMultiWindow.invokeMethod(windowId, methodName, msg);
         } catch (_) {

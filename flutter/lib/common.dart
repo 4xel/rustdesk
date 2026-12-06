@@ -16,6 +16,7 @@ import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
+import 'package:flutter_hbb/utils/session_window_frame.dart';
 import 'package:flutter_hbb/utils/platform_channel.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
@@ -1900,10 +1901,16 @@ Future _saveSessionWindowPosition(WindowType windowType, int windowId,
     bool isMaximized, bool isFullscreen, LastWindowPosition pos) async {
   final remoteList = await DesktopMultiWindow.invokeMethod(
       windowId, kWindowEventGetRemoteList, null);
+  int? display;
+  if (windowType == WindowType.RemoteDesktop) {
+    display = await DesktopMultiWindow.invokeMethod(
+        windowId, kWindowEventGetRemoteFrameDisplay, null);
+  }
+  final key = sessionWindowFrameKey(windowFramePrefix, windowType.name,
+      display: display);
   getPeerPos(String peerId) {
     if (isMaximized || isFullscreen) {
-      final peerPos = bind.mainGetPeerFlutterOptionSync(
-          id: peerId, k: windowFramePrefix + windowType.name);
+      final peerPos = bind.mainGetPeerFlutterOptionSync(id: peerId, k: key);
       var lpos = LastWindowPosition.loadFromString(peerPos);
       return LastWindowPosition(
               lpos?.width ?? pos.offsetWidth,
@@ -1921,9 +1928,7 @@ Future _saveSessionWindowPosition(WindowType windowType, int windowId,
   if (remoteList != null) {
     for (final peerId in remoteList.split(',')) {
       bind.mainSetPeerFlutterOptionSync(
-          id: peerId,
-          k: windowFramePrefix + windowType.name,
-          v: getPeerPos(peerId));
+          id: peerId, k: key, v: getPeerPos(peerId));
     }
   }
 }
@@ -2042,16 +2047,29 @@ Future<bool> restoreWindowPosition(WindowType type,
   }
 
   bool isRemotePeerPos = false;
+  bool isDisplayPos = false;
   String? pos;
   // No need to check mainGetLocalBoolOptionSync(kOptionOpenNewConnInTabs)
   // Though "open in tabs" is true and the new window restore peer position, it's ok.
   if ((type == WindowType.RemoteDesktop || type == WindowType.ViewCamera) &&
       windowId != null &&
       peerId != null) {
-    final peerPos = bind.mainGetPeerFlutterOptionSync(
-        id: peerId, k: windowFramePrefix + type.name);
-    if (peerPos.isNotEmpty) {
-      pos = peerPos;
+    if (type == WindowType.RemoteDesktop && display != null && display >= 0) {
+      final displayPos = bind.mainGetPeerFlutterOptionSync(
+          id: peerId,
+          k: sessionWindowFrameKey(windowFramePrefix, type.name,
+              display: display));
+      if (displayPos.isNotEmpty) {
+        pos = displayPos;
+        isDisplayPos = true;
+      }
+    }
+    if (pos == null) {
+      final peerPos = bind.mainGetPeerFlutterOptionSync(
+          id: peerId, k: windowFramePrefix + type.name);
+      if (peerPos.isNotEmpty) {
+        pos = peerPos;
+      }
     }
     isRemotePeerPos = pos != null;
   }
@@ -2087,7 +2105,7 @@ Future<bool> restoreWindowPosition(WindowType type,
         lpos.offsetHeight = lpos.offsetHeight! + windowId * kNewWindowOffset;
       }
     }
-    if (display != null) {
+    if (display != null && !isDisplayPos) {
       if (lpos.offsetWidth != null) {
         lpos.offsetWidth = lpos.offsetWidth! + display * kNewWindowOffset;
       }
