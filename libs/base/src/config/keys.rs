@@ -7,6 +7,7 @@ pub use hbb_common::config::keys::*;
 
 pub const OPTION_VIEW_ONLY: &str = "view_only";
 pub const OPTION_SHOW_MONITORS_TOOLBAR: &str = "show_monitors_toolbar";
+pub const OPTION_SHOW_DISPLAY_IN_WINDOW_TITLE: &str = "show_display_in_window_title";
 pub const OPTION_SHOW_REMOTE_CURSOR: &str = "show_remote_cursor";
 pub const OPTION_FOLLOW_REMOTE_CURSOR: &str = "follow_remote_cursor";
 pub const OPTION_FOLLOW_REMOTE_WINDOW: &str = "follow_remote_window";
@@ -224,6 +225,7 @@ pub const KEYS_DISPLAY_SETTINGS: &[&str] = &[
     OPTION_SWAP_LEFT_RIGHT_MOUSE,
     OPTION_DISPLAYS_AS_INDIVIDUAL_WINDOWS,
     OPTION_USE_ALL_MY_DISPLAYS_FOR_THE_REMOTE_SESSION,
+    OPTION_SHOW_DISPLAY_IN_WINDOW_TITLE,
     OPTION_VIEW_STYLE,
     OPTION_TERMINAL_PERSISTENT,
     OPTION_KEYBOARD_MODE,

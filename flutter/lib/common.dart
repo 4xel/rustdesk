@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -16,6 +17,7 @@ import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
+import 'package:flutter_hbb/utils/window_title.dart';
 import 'package:flutter_hbb/utils/platform_channel.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
@@ -3079,8 +3081,31 @@ String getWindowName({WindowType? overrideType}) {
   return name;
 }
 
-String getWindowNameWithId(String id, {WindowType? overrideType}) {
-  return "${DesktopTab.tablabelGetter(id).value} - ${getWindowName(overrideType: overrideType)}";
+String getWindowNameWithId(String id,
+    {WindowType? overrideType, int? display}) {
+  return formatSessionWindowTitle(
+    label: DesktopTab.tablabelGetter(id).value,
+    windowName: getWindowName(overrideType: overrideType),
+    display: display,
+  );
+}
+
+int? getWindowTitleDisplay(String id) {
+  if (bind.mainGetUserDefaultOption(key: kKeyShowDisplayInWindowTitle) != 'Y' ||
+      !Get.isRegistered<FFI>(tag: id) ||
+      !Get.isRegistered<RxInt>(tag: CurrentDisplayState.tag(id))) {
+    return null;
+  }
+  final pi = Get.find<FFI>(tag: id).ffiModel.pi;
+  // Before peer info arrives the current display is still the default 0.
+  if (!pi.isSet.value || pi.displays.length <= 1) return null;
+  return CurrentDisplayState.find(id).value;
+}
+
+void updateRemoteWindowTitle(String id) {
+  if (kWindowId == null) return;
+  WindowController.fromWindowId(kWindowId!).setTitle(
+      getWindowNameWithId(id, display: getWindowTitleDisplay(id)));
 }
 
 Future<void> updateSystemWindowTheme() async {

@@ -71,8 +71,8 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
           final ffi = remotePage.ffi;
           bind.setCurSessionId(sessionId: ffi.sessionId);
         }
-        WindowController.fromWindowId(params['windowId'])
-            .setTitle(getWindowNameWithId(id));
+        WindowController.fromWindowId(params['windowId']).setTitle(
+            getWindowNameWithId(id, display: getWindowTitleDisplay(id)));
         UnreadChatCountState.find(id).value = 0;
       };
       tabController.add(TabInfo(
