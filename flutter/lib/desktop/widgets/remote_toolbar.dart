@@ -3020,6 +3020,14 @@ class _CloseMenu extends StatelessWidget {
         if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
           return;
         }
+        if (isDesktop &&
+            ffi.connType == ConnType.defaultConn &&
+            mainGetLocalBoolOptionSync(kOptionAllowReopenDisplayWindows) &&
+            bind.sessionGetDisplaysAsIndividualWindows(
+                    sessionId: ffi.sessionId) ==
+                'Y') {
+          await closeAllDisplayWindows(id, ffi.ffiModel.pi.currentDisplay);
+        }
         closeConnection(id: id);
       },
       color: _ToolbarTheme.redColor,

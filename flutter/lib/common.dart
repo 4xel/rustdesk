@@ -16,6 +16,7 @@ import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
+import 'package:flutter_hbb/utils/session_window_frame.dart';
 import 'package:flutter_hbb/utils/platform_channel.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
@@ -728,6 +729,31 @@ closeConnection({String? id}) {
       controller.closeBy(id);
     }
   }
+}
+
+/// Closes the session [peerId] in its other display windows and remembers
+/// which displays were open, so the next connection can reopen them.
+Future<void> closeAllDisplayWindows(String peerId, int currentDisplay) async {
+  final displays = <int>{if (currentDisplay >= 0) currentDisplay};
+  if (kWindowId != null) {
+    // Closing the last tab of a window does not save its frame.
+    await saveWindowPosition(WindowType.RemoteDesktop,
+        windowId: kWindowId, flush: true);
+  }
+  for (final windowId in await rustDeskWinManager.getAllSubWindowIds()) {
+    if (windowId == kWindowId) continue;
+    try {
+      final display = await DesktopMultiWindow.invokeMethod(
+          windowId, kWindowEventClosePeerSession, peerId);
+      if (display is int && display >= 0) displays.add(display);
+    } catch (e) {
+      debugPrint('Failed to close $peerId in window $windowId: $e');
+    }
+  }
+  bind.mainSetPeerFlutterOptionSync(
+      id: peerId,
+      k: sessionOpenDisplaysKey(windowFramePrefix, WindowType.RemoteDesktop.name),
+      v: displays.join(','));
 }
 
 Future<void> windowOnTop(int? id) async {
@@ -1900,10 +1926,16 @@ Future _saveSessionWindowPosition(WindowType windowType, int windowId,
     bool isMaximized, bool isFullscreen, LastWindowPosition pos) async {
   final remoteList = await DesktopMultiWindow.invokeMethod(
       windowId, kWindowEventGetRemoteList, null);
+  int? display;
+  if (windowType == WindowType.RemoteDesktop) {
+    display = await DesktopMultiWindow.invokeMethod(
+        windowId, kWindowEventGetRemoteFrameDisplay, null);
+  }
+  final key = sessionWindowFrameKey(windowFramePrefix, windowType.name,
+      display: display);
   getPeerPos(String peerId) {
     if (isMaximized || isFullscreen) {
-      final peerPos = bind.mainGetPeerFlutterOptionSync(
-          id: peerId, k: windowFramePrefix + windowType.name);
+      final peerPos = bind.mainGetPeerFlutterOptionSync(id: peerId, k: key);
       var lpos = LastWindowPosition.loadFromString(peerPos);
       return LastWindowPosition(
               lpos?.width ?? pos.offsetWidth,
@@ -1921,9 +1953,7 @@ Future _saveSessionWindowPosition(WindowType windowType, int windowId,
   if (remoteList != null) {
     for (final peerId in remoteList.split(',')) {
       bind.mainSetPeerFlutterOptionSync(
-          id: peerId,
-          k: windowFramePrefix + windowType.name,
-          v: getPeerPos(peerId));
+          id: peerId, k: key, v: getPeerPos(peerId));
     }
   }
 }
@@ -1972,8 +2002,9 @@ Future<Offset?> _adjustRestoreMainWindowOffset(
   double? left,
   double? top,
   double? width,
-  double? height,
-) async {
+  double? height, {
+  bool isSubWindow = false,
+}) async {
   if (left == null || top == null || width == null || height == null) {
     return null;
   }
@@ -1982,9 +2013,13 @@ Future<Offset?> _adjustRestoreMainWindowOffset(
     final screens = await window_size.getScreenList();
     if (screens.isNotEmpty) {
       final windowRect = Rect.fromLTWH(left, top, width, height);
+      // On macOS, window_size measures screens from the top of the highest
+      // screen, sub window frames from the top of the primary screen.
+      final dy = isMacOS && isSubWindow ? screens.first.frame.top : 0.0;
       bool isVisible = false;
       for (final screen in screens) {
-        final intersection = windowRect.intersect(screen.visibleFrame);
+        final intersection =
+            windowRect.intersect(screen.visibleFrame.translate(0, -dy));
         if (intersection.width >= 10.0 && intersection.height >= 10.0) {
           isVisible = true;
           break;
@@ -2037,16 +2072,29 @@ Future<bool> restoreWindowPosition(WindowType type,
   }
 
   bool isRemotePeerPos = false;
+  bool isDisplayPos = false;
   String? pos;
   // No need to check mainGetLocalBoolOptionSync(kOptionOpenNewConnInTabs)
   // Though "open in tabs" is true and the new window restore peer position, it's ok.
   if ((type == WindowType.RemoteDesktop || type == WindowType.ViewCamera) &&
       windowId != null &&
       peerId != null) {
-    final peerPos = bind.mainGetPeerFlutterOptionSync(
-        id: peerId, k: windowFramePrefix + type.name);
-    if (peerPos.isNotEmpty) {
-      pos = peerPos;
+    if (type == WindowType.RemoteDesktop && display != null && display >= 0) {
+      final displayPos = bind.mainGetPeerFlutterOptionSync(
+          id: peerId,
+          k: sessionWindowFrameKey(windowFramePrefix, type.name,
+              display: display));
+      if (displayPos.isNotEmpty) {
+        pos = displayPos;
+        isDisplayPos = true;
+      }
+    }
+    if (pos == null) {
+      final peerPos = bind.mainGetPeerFlutterOptionSync(
+          id: peerId, k: windowFramePrefix + type.name);
+      if (peerPos.isNotEmpty) {
+        pos = peerPos;
+      }
     }
     isRemotePeerPos = pos != null;
   }
@@ -2082,7 +2130,7 @@ Future<bool> restoreWindowPosition(WindowType type,
         lpos.offsetHeight = lpos.offsetHeight! + windowId * kNewWindowOffset;
       }
     }
-    if (display != null) {
+    if (display != null && !isDisplayPos) {
       if (lpos.offsetWidth != null) {
         lpos.offsetWidth = lpos.offsetWidth! + display * kNewWindowOffset;
       }
@@ -2098,6 +2146,7 @@ Future<bool> restoreWindowPosition(WindowType type,
     lpos.offsetHeight,
     size.width,
     size.height,
+    isSubWindow: type != WindowType.Main,
   );
   debugPrint(
       "restore lpos: ${size.width}/${size.height}, offset:${offsetLeftTop?.dx}/${offsetLeftTop?.dy}, isMaximized: ${lpos.isMaximized}, isFullscreen: ${lpos.isFullscreen}");

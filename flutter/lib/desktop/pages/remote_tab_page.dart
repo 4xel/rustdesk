@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/utils/session_window_frame.dart';
 import 'package:flutter_hbb/models/input_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
@@ -505,6 +506,31 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
           .map((e) => e.key)
           .toList()
           .join(',');
+    } else if (call.method == kWindowEventGetRemoteFrameDisplay) {
+      final tabs = tabController.state.value.tabs;
+      if (tabs.length != 1) return null;
+      final page = tabs.first.page as RemotePage;
+      final sessionId = page.ffi.sessionId;
+      return sessionWindowFrameDisplay(
+        openedForDisplay: page.display,
+        individualWindows:
+            bind.sessionGetDisplaysAsIndividualWindows(sessionId: sessionId) ==
+                'Y',
+        useAllMyDisplays: bind.sessionGetUseAllMyDisplaysForTheRemoteSession(
+                sessionId: sessionId) ==
+            'Y',
+      );
+    } else if (call.method == kWindowEventClosePeerSession) {
+      final id = call.arguments as String;
+      final tab = tabController.state.value.tabs
+          .where((e) => e.key == id)
+          .firstOrNull;
+      if (tab == null) return null;
+      final display = (tab.page as RemotePage).ffi.ffiModel.pi.currentDisplay;
+      await saveWindowPosition(WindowType.RemoteDesktop,
+          windowId: windowId(), flush: true);
+      tabController.closeBy(id);
+      return display;
     } else if (call.method == kWindowEventGetSessionIdList) {
       return tabController.state.value.tabs
           .map((e) => '${e.key},${(e.page as RemotePage).ffi.sessionId}')
